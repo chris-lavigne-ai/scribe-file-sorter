@@ -1,6 +1,6 @@
-﻿[package]
+[package]
 name = "scribe-file-sorter"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Move the loose files in a folder into the right sub folders. Moves only, never deletes."
 build = "build.rs"

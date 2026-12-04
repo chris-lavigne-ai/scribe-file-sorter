@@ -43,6 +43,57 @@ impl Batch {
     }
 }
 
+/// The words of a search: split on spaces, new lines, commas and semicolons, so a list
+/// pasted from a spreadsheet column works.
+fn terms(query: &str) -> impl Iterator<Item = String> + '_ {
+    query.split(|c: char| c.is_whitespace() || c == ',' || c == ';').filter(|t| !t.is_empty()).map(str::to_lowercase)
+}
+
+/// `2300-2320` (either way round) as a range of job numbers.
+fn range_of(term: &str) -> Option<(u64, u64)> {
+    let (a, b) = term.split_once('-')?;
+    let ok = |s: &str| s.len() >= 3 && s.bytes().all(|c| c.is_ascii_digit());
+    if !ok(a) || !ok(b) {
+        return None;
+    }
+    let (a, b) = (a.parse::<u64>().ok()?, b.parse::<u64>().ok()?);
+    Some((a.min(b), a.max(b)))
+}
+
+fn term_matches(b: &Batch, t: &str) -> bool {
+    if let Some((lo, hi)) = range_of(t) {
+        return b.number.is_some_and(|n| (lo..=hi).contains(&n));
+    }
+    if t.bytes().all(|c| c.is_ascii_digit()) {
+        if let Some(n) = b.number {
+            // A whole number picks that job; a partly typed one, every job starting with it.
+            return n.to_string().starts_with(t);
+        }
+    }
+    b.key.to_lowercase().contains(t) || b.files.iter().any(|f| f.name.to_lowercase().contains(t))
+}
+
+/// Whether a job matches a search. Several words find jobs matching any of them:
+/// `2300 2302 2307`, a range `2300-2320`, or text such as `FF`. An empty search matches all.
+pub fn job_matches(b: &Batch, query: &str) -> bool {
+    let mut any = false;
+    for t in terms(query) {
+        if term_matches(b, &t) {
+            return true;
+        }
+        any = true;
+    }
+    !any
+}
+
+/// Job numbers in the search that no job has, so typos stand out.
+pub fn numbers_not_found(batches: &[Batch], query: &str) -> Vec<String> {
+    terms(query)
+        .filter(|t| t.len() >= 3 && (t.bytes().all(|c| c.is_ascii_digit()) || range_of(t).is_some()))
+        .filter(|t| !batches.iter().any(|b| term_matches(b, t)))
+        .collect()
+}
+
 /// The job a file belongs to: its name up to and including the first number of three or
 /// more digits (`Nurture 2372 FF Top Letters-1-250.bin` -> `Nurture 2372`). A name with no
 /// such number is a job of its own.

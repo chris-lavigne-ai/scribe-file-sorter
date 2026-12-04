@@ -18,7 +18,11 @@ Tidies a folder by moving its loose files into the right sub folders, by file ty
    number, so every `Nurture 2372 …` file (its `.bin`, `.saf`, `.xlsx`, `.pdf`) is one job.
    - **Select jobs not changed in N days** ticks every job whose files have all been left alone that long.
    - Jobs changed more recently show their date in amber, as they may still be in use.
-   - Search (e.g. `2372` or `FF`), **Select all** / **Clear** act on the jobs shown. Shift-click ticks a range.
+   - **Search for many jobs at once:** type or paste job numbers separated by spaces, commas or new lines
+     (a column pasted from Excel works), e.g. `2300 2302 2307`. `2300-2320` lists a range, and words like
+     `FF` search the file names. Numbers with no matching job are listed as *Not found*.
+     Then **Tick all shown** ticks just those jobs. Jobs ticked earlier stay ticked while hidden.
+   - Shift-click ticks a range of rows.
    - A file whose type has no folder stays where it is.
 5. Press **Move N files**, check the summary, and confirm.
 6. Changed your mind? **Undo this move** puts everything back.

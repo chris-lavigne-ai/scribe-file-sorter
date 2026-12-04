@@ -118,3 +118,28 @@ fn scan_groups_files_into_jobs() {
     assert_eq!(counts.len(), 3);
     assert!(s.batches[1].newest.is_some());
 }
+
+#[test]
+fn search_by_many_job_numbers_and_ranges() {
+    let t = tempfile::tempdir().unwrap();
+    let r = t.path();
+    for n in ["Nurture 2300 Top Letters-1-250.bin", "Nurture 2302 Top Letters-1-250.bin", "Nurture 2307 FF Top Letters-1-250.bin",
+              "Nurture 2372 FF NEW Letters_250-001.saf", "Nurture 2373 Top Letters-1-250.bin", "notes.pdf"] {
+        put(&r.join(n), "x");
+    }
+    let s = scan(r).unwrap();
+    let shown = |q: &str| s.batches.iter().filter(|b| job_matches(b, q)).map(|b| b.key.as_str()).collect::<Vec<_>>();
+    assert_eq!(shown("").len(), 6);
+    // Spaces, commas and a pasted spreadsheet column all work.
+    assert_eq!(shown("2300 2307"), vec!["Nurture 2300", "Nurture 2307"]);
+    assert_eq!(shown("2300, 2372;2302"), vec!["Nurture 2300", "Nurture 2302", "Nurture 2372"]);
+    assert_eq!(shown("2300\r\n2373\r\n"), vec!["Nurture 2300", "Nurture 2373"]);
+    // Ranges, either way round. "1-250" in file names is not a range.
+    assert_eq!(shown("2301-2372"), vec!["Nurture 2302", "Nurture 2307", "Nurture 2372"]);
+    assert_eq!(shown("2373-2370"), vec!["Nurture 2372", "Nurture 2373"]);
+    // A whole number is that job only; a part-typed one is every job starting with it.
+    assert_eq!(shown("237"), vec!["Nurture 2372", "Nurture 2373"]);
+    assert_eq!(shown("ff"), vec!["Nurture 2307", "Nurture 2372"]);
+    assert_eq!(shown("notes"), vec!["notes"]);
+    assert_eq!(numbers_not_found(&s.batches, "2300 2401 2500-2600 ff 12"), vec!["2401", "2500-2600"]);
+}

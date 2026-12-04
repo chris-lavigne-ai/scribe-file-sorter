@@ -233,8 +233,7 @@ impl App {
     }
 
     fn visible(&self, b: &Batch) -> bool {
-        let q = self.filter.trim().to_lowercase();
-        q.is_empty() || b.key.to_lowercase().contains(&q) || b.files.iter().any(|f| f.name.to_lowercase().contains(&q))
+        sorter::job_matches(b, &self.filter)
     }
 
     fn start_move(&mut self, ctx: &egui::Context) {
@@ -497,12 +496,43 @@ impl App {
             ui.add_space(4.0);
             let visible: Vec<usize> = (0..scan.batches.len()).filter(|&i| self.visible(&scan.batches[i])).collect();
             ui.add_enabled_ui(idle, |ui| {
+                let searching = !self.filter.trim().is_empty();
                 ui.horizontal(|ui| {
-                    ui.add(egui::TextEdit::singleline(&mut self.filter).desired_width(190.0).hint_text("🔍 Search, e.g. 2372 or FF"));
-                    if ui.add(egui::Button::new("Select all").corner_radius(8)).clicked() {
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.filter)
+                            .desired_width(360.0)
+                            .hint_text("🔍 Job numbers, e.g. 2300 2302 2307 or 2300-2320"),
+                    )
+                    .on_hover_text(
+                        "Type or paste several job numbers to list just those jobs.\n\
+                         Separate them with spaces, commas or new lines (a column pasted from Excel works).\n\
+                         2300-2320 lists a range. Words like FF search the file names.",
+                    );
+                    if searching && ui.add(egui::Button::new("✕").frame(false)).on_hover_text("Clear the search").clicked() {
+                        self.filter.clear();
+                    }
+                });
+                if searching {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(format!("Showing {} of {}", visible.len(), plural(scan.batches.len(), "job"))).small().color(MUTED));
+                        let missing = sorter::numbers_not_found(&scan.batches, &self.filter);
+                        if !missing.is_empty() {
+                            ui.label(RichText::new(format!("Not found: {}", missing.join(", "))).small().color(AMBER));
+                        }
+                        let shown: HashSet<String> = visible.iter().map(|&i| scan.batches[i].key.to_lowercase()).collect();
+                        let hidden = self.selected.iter().filter(|k| !shown.contains(*k)).count();
+                        if hidden > 0 {
+                            ui.label(RichText::new(format!("+ {} ticked but not shown (still moved)", plural(hidden, "job"))).small().color(NAVY));
+                        }
+                    });
+                }
+                ui.horizontal(|ui| {
+                    let all = if searching { format!("Tick all shown ({})", visible.len()) } else { "Select all".into() };
+                    if ui.add(egui::Button::new(all).corner_radius(8)).clicked() {
                         self.selected.extend(visible.iter().map(|&i| scan.batches[i].key.to_lowercase()));
                     }
-                    if ui.add(egui::Button::new("Clear").corner_radius(8)).clicked() {
+                    let none = if searching { "Untick shown" } else { "Clear" };
+                    if ui.add(egui::Button::new(none).corner_radius(8)).clicked() {
                         for &i in &visible {
                             self.selected.remove(&scan.batches[i].key.to_lowercase());
                         }
